@@ -1,0 +1,229 @@
+<?php
+include 'template/header.php';
+if(!isset($_SESSION['type']) || ($_SESSION['type'] !='admin')){
+    header('location:index.php');
+    exit();
+}
+if (isset($_POST['register'])) {
+    $table = 'needy';
+    $errors = array();
+    $fields = array(' الإسم الاول' => 'fname',' الإسم الثاني' => 'mname','الاسم الاخير' => 'lname',
+        'الوحدات'=>'units', 'تاريخ الميلاد'=>'birthdate',
+        'فصيلة الدم'=>'bloodtype','الجنس'=>'gender');
+    foreach ($fields as $key => $field) {
+        if (!isset($_POST[$field]) || empty(trim($_POST[$field]))) {
+            $errors[$field] = " حقل $key الزامي";
+        }
+    }
+
+    $blood_type = mysqli_real_escape_string($conn, trim($_POST['bloodtype']));
+    $gender = mysqli_real_escape_string($conn, trim($_POST['gender']));
+
+    $dateNow = date('Y-m-d');
+    if(isset($_POST['birthdate']) && !empty(trim($_POST['birthdate']))){
+        $birthdate = mysqli_real_escape_string($conn, trim($_POST['birthdate']));
+        $checkDateArr = explode('-',$birthdate);
+        if(count($checkDateArr) != 3){
+            $errors['birthDate'] = 'يرجى التحقق من تاريخ الميلاد';
+        }else{
+            if(!checkdate($checkDateArr[1],$checkDateArr[2],$checkDateArr[0])){
+                $errors['birthDate'] = 'يرجى التحقق من تاريخ الميلاد';
+            }else{
+                if($dateNow <= $birthdate){
+                    $errors['birthDate'] = 'يرجى التحقق من تاريخ الميلاد';
+                }
+            }
+        }
+        //var_dump(checkdate(2,28,1991));
+    }
+
+
+    if (isset($_POST['fname']) && !empty(trim($_POST['fname']))) {
+        $fname = mysqli_real_escape_string($conn, trim($_POST['fname']));
+        if (strlen($fname) > 30) {
+            $errors['fname'] = 'الاسم يجب ان لايزيد عن 30 حرف';
+        } elseif (!valid_name($fname)) {
+            $errors['fname'] = 'الاسم يجب ان يحتوي على احرف عربية او انجليزية فقط';
+        }
+    }
+    if (isset($_POST['mname']) && !empty(trim($_POST['mname']))) {
+        $mname = mysqli_real_escape_string($conn, trim($_POST['mname']));
+        if (strlen($mname) > 30) {
+            $errors['mname'] = 'الاسم يجب ان لايزيد عن 30 حرف';
+        } elseif (!valid_name($mname)) {
+            $errors['mname'] = 'الاسم يجب ان يحتوي على احرف عربية او انجليزية فقط';
+        }
+    }
+    if (isset($_POST['lname']) && !empty(trim($_POST['lname']))) {
+        $lname = mysqli_real_escape_string($conn, trim($_POST['lname']));
+        if (strlen($lname) > 30) {
+            $errors['lname'] = 'الاسم يجب ان لايزيد عن 30 حرف';
+        } elseif (!valid_name($lname)) {
+            $errors['lname'] = 'الاسم يجب ان يحتوي على احرف عربية او انجليزية فقط';
+        }
+    }
+
+//check mobile
+    if(isset($_POST['units']) && !empty(trim($_POST['units']))){
+        $units = mysqli_real_escape_string($conn,trim($_POST['units']));
+        if(! check_mobile($units)){
+            $errors['units'] = 'الوحدات يجب تحتوي على ارقام فقط';
+        }
+    }
+
+    if (empty($errors)) {
+        $sql = "
+        INSERT INTO  `$table` (`fname`,`mname`,`lname`,`gender`,`birthdate`,`bloodtype`,`units`) 
+        VALUES ( '$fname','$mname','$lname','$gender', '$birthdate', '$blood_type', '$units') ";
+        if ($conn->query($sql) == TRUE) {
+            header('location:needs.php');
+            exit();
+        } else {
+            echo $conn->error . '<br>';
+            echo $sql;
+        }
+    }
+}
+
+?>
+
+    <body>
+
+<?php
+include 'template/navbar_out.php';
+?>
+
+    <main id="main">
+
+        <!-- ======= Breadcrumbs Section ======= -->
+        <section class="breadcrumbs">
+            <div class="container">
+
+                <div class="d-flex justify-content-between align-items-center" dir="rtl">
+                    <h2>اضافة محتاج</h2>
+                    <ol>
+                        <li><a href="index.php">الصفحة الشخصية</a></li>
+                        <li>اضافة محتاج</li>
+                    </ol>
+                </div>
+
+            </div>
+        </section><!-- End Breadcrumbs Section -->
+
+        <section class="inner-page">
+            <div class="container">
+                <div class="row no-gutters" dir="rtl" style="text-align: right">
+                    <?php include "template/sidebar.php"; ?>
+                    <div class="col-lg-9" style="padding:15px;background: #f8f6f5;margin-right: 50px">
+                        <form action="" method="post" enctype="multipart/form-data">
+                            <?php
+                            if(isset($errors)){
+                                foreach ($errors as $error){ ?>
+                                    <div class="alert alert-danger">
+                                        <a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>
+                                        <strong>خطأ!</strong> <?php echo $error; ?>
+                                    </div>
+                                <?php    }
+                            }
+
+                            if(isset($success)){
+                                ?>
+                                <div class="alert alert-success">
+                                    <a href="#" class="close" data-dismiss="alert" aria-label="close">&times;</a>
+                                    <strong>صحيح!</strong> <?php echo $success; ?>
+                                </div>
+                                <?php
+                            }
+                                    ?>
+                                    <div class="row">
+                                        <div class="col">
+                                            <div class="form-group">
+                                                <label>الاسم الاول</label>
+                                                <input type="text" class="form-control" maxlength="30" value="<?php if(isset($_POST['fname'])){ echo $_POST['fname'];}?>" name="fname"  aria-describedby="emailHelp" >
+                                            </div>
+                                        </div>
+                                        <div class="col">
+                                            <div class="form-group">
+                                                <label>الاسم الثاني</label>
+                                                <input type="text" class="form-control" maxlength="30" value="<?php if(isset($_POST['mname'])){ echo $_POST['mname'];} ?>" name="mname"  aria-describedby="emailHelp" >
+                                            </div>
+                                        </div>
+                                        <div class="col">
+                                            <div class="form-group">
+                                                <label>الاسم الاخير</label>
+                                                <input type="text" class="form-control" maxlength="30" value="<?php if(isset($_POST['lname'])){ echo $_POST['lname'];} ?>" name="lname"  aria-describedby="emailHelp" >
+                                            </div>
+                                        </div>
+                                    </div>
+
+
+                                    <div class="row">
+                                        <div class="col">
+                                            <div class="form-group">
+                                                <label >الجنس</label>
+                                                <select name="gender" class="form-control">
+                                                    <option value=""> -- اختيار الجنس -- </option>
+                                                    <option value="male" <?php if(isset($_POST['gender'])){
+                                                        if($_POST['gender'] == 'male'){
+                                                            echo ' selected';
+                                                        }
+                                                    }?> > ذكر </option>
+                                                    <option value="female"
+                                                        <?php if(isset($_POST['gender'])){
+                                                            if($_POST['gender'] == 'female'){
+                                                                echo ' selected';
+                                                            }
+                                                        }?>
+                                                    > انثى </option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col">
+                                            <div class="form-group">
+                                                <label >تاريخ االميلاد</label>
+                                                <input type="date"   maxlength="100" value="<?php if(isset($_POST['birthdate'])){ echo $_POST['birthdate'];} ?>" name="birthdate" class="form-control"  aria-describedby="emailHelp" >
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col">
+                                            <div class="form-group">
+                                                <label >فصيلة الدم</label>
+                                                <select name="bloodtype" class="form-control">
+                                                    <option value=""> -- اختيار فصيلة الدم -- </option>
+                                                    <?php
+                                                    $bloodType = blood_type();
+                                                    foreach ($bloodType as $type){
+                                                        ?>
+                                                        <option value="<?php echo $type; ?>" <?php if(isset($_POST['bloodtype'])){
+                                                            if($_POST['bloodtype'] == $type){
+                                                                echo ' selected';
+                                                            }
+                                                        }?> > <?php echo $type; ?>  </option>
+                                                    <?php } ?>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col">
+                                            <div class="form-group">
+                                                <label >الوحدات</label>
+                                                <input type="number"   maxlength="3" value="<?php if(isset($_POST['units'])){ echo $_POST['units'];} ?>" name="units" class="form-control"  aria-describedby="emailHelp" >
+                                            </div>
+                                        </div>
+                                    </div>
+
+                            <button type="submit" class="btn btn-primary" name="register">اضافة</button>
+                        </form>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+    </main><!-- End #main -->
+
+    <!-- ======= Footer ======= -->
+<?php
+include 'template/footer.php'
+?>
